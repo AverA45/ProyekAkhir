@@ -4,11 +4,14 @@ import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.horizontalScroll
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.material3.Button
@@ -17,19 +20,16 @@ import androidx.compose.material3.FilterChip
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
-import androidx.compose.runtime.Composable
-import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.saveable.rememberSaveable
-import androidx.compose.runtime.setValue
-import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.runtime.Composable
+import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
-import com.proyekakhir.project_catatanperkuliahan.data.Catatan
+import com.proyekakhir.project_catatanperkuliahan.viewmodel.CatatanUiState
+import com.proyekakhir.project_catatanperkuliahan.viewmodel.FilterStatus
 
 @Composable
 fun BerandaScreen(
-    daftarCatatan: List<Catatan>,
+    state: CatatanUiState,
     onBukaCatatan: () -> Unit,
     onBukaReferensi: () -> Unit,
     onTambah: () -> Unit
@@ -49,8 +49,11 @@ fun BerandaScreen(
         Text("Simpan materi dan tandai yang sudah dipelajari.")
         Spacer(Modifier.height(16.dp))
 
-        Text("Jumlah catatan: ${daftarCatatan.size}")
-        Text("Sudah dipelajari: ${daftarCatatan.count { it.sudahDipelajari }}")
+        Text("Jumlah catatan: ${state.daftarCatatan.size}")
+        Text(
+            "Sudah dipelajari: " +
+                state.daftarCatatan.count { it.sudahDipelajari }
+        )
 
         Spacer(Modifier.height(16.dp))
 
@@ -79,28 +82,12 @@ fun BerandaScreen(
 
 @Composable
 fun DaftarCatatanScreen(
-    daftarCatatan: List<Catatan>,
+    state: CatatanUiState,
+    onUbahKataKunci: (String) -> Unit,
+    onUbahFilter: (FilterStatus) -> Unit,
     onBukaDetail: (Int) -> Unit,
     onTambah: () -> Unit
 ) {
-    var kataKunci by rememberSaveable { mutableStateOf("") }
-    var filter by rememberSaveable { mutableStateOf("Semua") }
-
-    val hasilFilter = daftarCatatan.filter { item ->
-        val cocokKataKunci =
-            item.judul.contains(kataKunci, ignoreCase = true) ||
-                    item.mataKuliah.contains(kataKunci, ignoreCase = true) ||
-                    item.isi.contains(kataKunci, ignoreCase = true)
-
-        val cocokStatus = when (filter) {
-            "Belum dipelajari" -> !item.sudahDipelajari
-            "Sudah dipelajari" -> item.sudahDipelajari
-            else -> true
-        }
-
-        cocokKataKunci && cocokStatus
-    }
-
     Column(
         modifier = Modifier
             .fillMaxSize()
@@ -113,24 +100,24 @@ fun DaftarCatatanScreen(
         )
 
         OutlinedTextField(
-            value = kataKunci,
-            onValueChange = { kataKunci = it },
+            value = state.kataKunci,
+            onValueChange = onUbahKataKunci,
             label = { Text("Cari judul, isi, atau mata kuliah") },
             modifier = Modifier.fillMaxWidth(),
             singleLine = true
         )
 
-        androidx.compose.foundation.layout.Row(
+        Row(
+            modifier = Modifier.horizontalScroll(rememberScrollState()),
             horizontalArrangement = Arrangement.spacedBy(4.dp)
         ) {
-            listOf("Semua", "Belum dipelajari", "Sudah dipelajari")
-                .forEach { pilihan ->
-                    FilterChip(
-                        selected = filter == pilihan,
-                        onClick = { filter = pilihan },
-                        label = { Text(pilihan) }
-                    )
-                }
+            FilterStatus.values().forEach { pilihan ->
+                FilterChip(
+                    selected = state.filterStatus == pilihan,
+                    onClick = { onUbahFilter(pilihan) },
+                    label = { Text(pilihan.label) }
+                )
+            }
         }
 
         Button(
@@ -140,7 +127,7 @@ fun DaftarCatatanScreen(
             Text("Tambah catatan")
         }
 
-        if (hasilFilter.isEmpty()) {
+        if (state.hasilFilter.isEmpty()) {
             Text("Catatan tidak ditemukan. Coba kata kunci atau filter lain.")
         } else {
             LazyColumn(
@@ -148,7 +135,7 @@ fun DaftarCatatanScreen(
                 contentPadding = PaddingValues(vertical = 10.dp)
             ) {
                 items(
-                    items = hasilFilter,
+                    items = state.hasilFilter,
                     key = { it.id }
                 ) { item ->
                     ElevatedCard(
@@ -201,7 +188,7 @@ fun ReferensiScreen() {
             style = MaterialTheme.typography.headlineSmall,
             fontWeight = FontWeight.Bold
         )
-        Text("Contoh referensi lokal. Pencarian Open Library masuk Modul 6.")
+        Text("Contoh lokal. Pencarian Open Library masuk Modul 6.")
 
         LazyColumn(
             verticalArrangement = Arrangement.spacedBy(8.dp),
