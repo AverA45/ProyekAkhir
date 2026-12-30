@@ -12,45 +12,49 @@ import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.remember
-import androidx.compose.runtime.mutableStateListOf
 import androidx.compose.ui.Modifier
+import androidx.lifecycle.ViewModelProvider
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.navigation.NavType
 import androidx.navigation.compose.NavHost
 import androidx.navigation.compose.composable
 import androidx.navigation.compose.currentBackStackEntryAsState
 import androidx.navigation.compose.rememberNavController
 import androidx.navigation.navArgument
-import com.proyekakhir.project_catatanperkuliahan.data.Catatan
-import com.proyekakhir.project_catatanperkuliahan.data.dataContohCatatan
 import com.proyekakhir.project_catatanperkuliahan.ui.BerandaScreen
 import com.proyekakhir.project_catatanperkuliahan.ui.DaftarCatatanScreen
 import com.proyekakhir.project_catatanperkuliahan.ui.DetailCatatanScreen
 import com.proyekakhir.project_catatanperkuliahan.ui.FormCatatanScreen
 import com.proyekakhir.project_catatanperkuliahan.ui.ReferensiScreen
+import com.proyekakhir.project_catatanperkuliahan.viewmodel.CatatanUiState
+import com.proyekakhir.project_catatanperkuliahan.viewmodel.CatatanViewModel
 
 class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
 
+        val viewModel =
+            ViewModelProvider(this)[CatatanViewModel::class.java]
+
         setContent {
+            val state by viewModel.uiState.collectAsStateWithLifecycle()
+
             MaterialTheme {
-                AplikasiCatatan()
+                AplikasiCatatan(
+                    viewModel = viewModel,
+                    state = state
+                )
             }
         }
     }
 }
 
 @Composable
-fun AplikasiCatatan() {
+fun AplikasiCatatan(
+    viewModel: CatatanViewModel,
+    state: CatatanUiState
+) {
     val navController = rememberNavController()
-
-    val catatan = remember {
-        mutableStateListOf<Catatan>().apply {
-            addAll(dataContohCatatan())
-        }
-    }
-
     val backStackEntry by navController.currentBackStackEntryAsState()
     val routeSekarang = backStackEntry?.destination?.route
 
@@ -98,7 +102,7 @@ fun AplikasiCatatan() {
         ) {
             composable("beranda") {
                 BerandaScreen(
-                    daftarCatatan = catatan,
+                    state = state,
                     onBukaCatatan = { bukaMenu("daftar") },
                     onBukaReferensi = { bukaMenu("referensi") },
                     onTambah = { navController.navigate("form/0") }
@@ -107,7 +111,9 @@ fun AplikasiCatatan() {
 
             composable("daftar") {
                 DaftarCatatanScreen(
-                    daftarCatatan = catatan,
+                    state = state,
+                    onUbahKataKunci = viewModel::ubahKataKunci,
+                    onUbahFilter = viewModel::ubahFilter,
                     onBukaDetail = { id ->
                         navController.navigate("detail/$id")
                     },
@@ -128,18 +134,14 @@ fun AplikasiCatatan() {
                 )
             ) { entry ->
                 val id = entry.arguments?.getInt("id") ?: 0
-                val dipilih = catatan.find { it.id == id }
+                val dipilih = state.daftarCatatan.find { it.id == id }
 
                 DetailCatatanScreen(
                     catatan = dipilih,
                     onKembali = { navController.popBackStack() },
                     onEdit = { navController.navigate("form/$id") },
                     onTandaiDipelajari = {
-                        val index = catatan.indexOfFirst { it.id == id }
-                        if (index >= 0) {
-                            catatan[index] =
-                                catatan[index].copy(sudahDipelajari = true)
-                        }
+                        viewModel.tandaiDipelajari(id)
                     }
                 )
             }
@@ -151,23 +153,13 @@ fun AplikasiCatatan() {
                 )
             ) { entry ->
                 val id = entry.arguments?.getInt("id") ?: 0
-                val catatanAwal = catatan.find { it.id == id }
+                val catatanAwal = state.daftarCatatan.find { it.id == id }
 
                 FormCatatanScreen(
                     catatanAwal = catatanAwal,
                     onKembali = { navController.popBackStack() },
                     onSimpan = { hasil ->
-                        if (id == 0) {
-                            val idBaru =
-                                (catatan.maxOfOrNull { it.id } ?: 0) + 1
-                            catatan.add(hasil.copy(id = idBaru))
-                        } else {
-                            val index = catatan.indexOfFirst { it.id == id }
-                            if (index >= 0) {
-                                catatan[index] = hasil.copy(id = id)
-                            }
-                        }
-
+                        viewModel.simpan(hasil)
                         navController.popBackStack()
                     }
                 )
